@@ -1,0 +1,9 @@
+.venv/
+.tools/
+node_modules/
+frontend/dist/
+data/
+__pycache__/
+.pytest_cache/
+*.sqlite3*
+*.pid

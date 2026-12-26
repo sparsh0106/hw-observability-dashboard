@@ -1,0 +1,39 @@
+# Dell G15 5520 Linux Hardware Observability Platform Configuration
+server:
+  host: "127.0.0.1"   # Strictly local-only binding (Section 23)
+  port: 8000
+  ws_broadcast_interval_ms: 1000
+
+storage:
+  db_path: "data/telemetry.sqlite3"
+  batch_flush_interval_sec: 2.0
+  max_batch_size: 500
+  max_db_size_mb: 512
+  retention:
+    raw_hours: 2
+    agg_10s_hours: 24
+    agg_1m_days: 30
+    alerts_days: 90
+
+polling_intervals_ms:
+  cpu: 1000
+  nvidia_gpu: 1000
+  intel_igpu: 1500
+  memory: 1000
+  thermal_fans: 1500
+  motherboard: 2000
+  network: 1000
+  storage_io: 1000
+  storage_smart: 30000
+  storage_fs: 20000
+  battery_power: 3000
+  processes: 2000
+  peripherals: 30000
+  diagnostics: 15000
+
+privacy:
+  mask_serials_in_exports_by_default: true
+
+privileged_helper:
+  enabled: false
+  socket_path: "/run/hw-observability-helper.sock"

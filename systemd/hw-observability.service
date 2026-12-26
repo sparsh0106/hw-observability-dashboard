@@ -1,0 +1,22 @@
+# Optional systemd --user unit file (DO NOT enable without explicit user authorization)
+# To install manually if desired:
+#   mkdir -p ~/.config/systemd/user
+#   cp systemd/hw-observability.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user start hw-observability.service
+
+[Unit]
+Description=Dell G15 5520 Local Linux Hardware Observability Dashboard (Read-Only, 127.0.0.1:8000)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard
+ExecStart=/home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard/start.sh
+ExecStop=/home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard/stop.sh
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
