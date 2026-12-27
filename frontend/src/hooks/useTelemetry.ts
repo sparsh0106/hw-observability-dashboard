@@ -15,7 +15,41 @@ export interface LiveSeriesPoint {
 
 const MAX_RING_POINTS = 300; // 5 minutes at 1s polling
 export const DEMO_MODE = import.meta.env.VITE_DEMO === '1';
-const DEMO_BASE = import.meta.env.BASE_URL + 'demo/';
+export const DEMO_BASE = import.meta.env.BASE_URL + 'demo/';
+
+const DEMO_METRIC_TO_RING: Record<string, string[]> = {
+  'cpu.utilization.total': ['ov.cpu_util_pct'],
+  'cpu.package.temperature': ['ov.cpu_temp_c'],
+  'nvidia.utilization.gpu': ['ov.nvidia_util_pct'],
+  'nvidia.utilization.memory_interface': ['ov.nvidia_mem_bus_pct'],
+  'nvidia.temperature.gpu': ['ov.nvidia_temp_c'],
+  'nvidia.power.draw_w': ['ov.nvidia_power_w'],
+  'nvidia.clock.graphics_mhz': ['nv.clk_gfx'],
+  'nvidia.clock.memory_mhz': ['nv.clk_mem'],
+  'nvidia.utilization.encoder': ['nv.enc'],
+  'nvidia.utilization.decoder': ['nv.dec'],
+  'nvidia.pcie.tx_kbps': ['nv.pcie_tx'],
+  'nvidia.pcie.rx_kbps': ['nv.pcie_rx'],
+  'intel_igpu.utilization.gt_active_derived_pct': ['ov.intel_igpu_gt_active_pct'],
+  'intel_igpu.frequency.actual_mhz': ['igpu.freq_act'],
+  'intel_igpu.rc6.residency_pct': ['igpu.rc6'],
+  'intel_igpu.engine.render.busy_pct': ['igpu.render'],
+  'intel_igpu.engine.video.busy_pct': ['igpu.video'],
+  'memory.used_percent': ['ov.ram_used_pct'],
+  'storage.nvme.temperature.composite': ['ov.ssd_composite_temp_c', 'nvme.temp.Composite'],
+  'storage.nvme.temperature.sensor_1': ['nvme.temp.Sensor 1'],
+  'storage.nvme.temperature.sensor_2': ['ov.ssd_sensor2_temp_c', 'nvme.temp.Sensor 2'],
+  'storage.nvme0n1.read_bps': ['ov.ssd_read_bps'],
+  'storage.nvme0n1.write_bps': ['ov.ssd_write_bps'],
+  'storage.nvme0n1.read_iops': ['nvme.r_iops'],
+  'storage.nvme0n1.write_iops': ['nvme.w_iops'],
+  'fan.fan1.rpm': ['ov.cpu_fan_rpm'],
+  'fan.fan2.rpm': ['ov.gpu_fan_rpm'],
+  'network.physical.rx_bytes_per_sec': ['ov.net_rx_bps'],
+  'network.physical.tx_bytes_per_sec': ['ov.net_tx_bps'],
+  'network.wlp0s20f3.rx_bytes_per_sec': ['net.wlp0s20f3.rx'],
+  'network.wlp0s20f3.tx_bytes_per_sec': ['net.wlp0s20f3.tx'],
+};
 
 export function useTelemetry() {
   const [frame, setFrame] = useState<TelemetryFrame | null>(null);
@@ -141,17 +175,35 @@ export function useTelemetry() {
 
   useEffect(() => {
     // Initial HTTP snapshot fetch for instant first paint
-    fetch(DEMO_MODE ? DEMO_BASE + 'snapshot.json' : '/api/snapshot')
+    if (DEMO_MODE) {
+      setWsStatus('disconnected');
+      Promise.all([
+        fetch(DEMO_BASE + 'history.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(DEMO_BASE + 'snapshot.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]).then(([hist, snap]) => {
+        if (hist?.series) {
+          for (const [mId, pts] of Object.entries<any[]>(hist.series)) {
+            const cleanPts = pts.map((p) => ({ ts: p.ts, val: p.val }));
+            for (const rk of DEMO_METRIC_TO_RING[mId] || []) {
+              historyRef.current[rk] = [...cleanPts];
+            }
+            const mCore = mId.match(/^cpu\.core\.(\d+)\.temperature$/);
+            if (mCore) historyRef.current[`cpu.core.${mCore[1]}.temp`] = [...cleanPts];
+          }
+        }
+        if (snap) ingestFrame(snap);
+      });
+      refreshRegistryAndAlerts();
+      return () => {};
+    }
+
+    fetch('/api/snapshot')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d) ingestFrame(d);
       })
       .catch(() => {});
     refreshRegistryAndAlerts();
-    if (DEMO_MODE) {
-      setWsStatus('disconnected');
-      return () => {};
-    }
 
     const regTimer = window.setInterval(refreshRegistryAndAlerts, 5000);
 

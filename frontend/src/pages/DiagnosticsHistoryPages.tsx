@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Download, History, Terminal, X } from 'lucide-react';
+import { DEMO_BASE, DEMO_MODE } from '../hooks/useTelemetry';
 import { SensorDescriptor } from '../types';
 import { formatUptime } from '../utils/format';
 import { SeverityBadge } from '../components/Badges';
@@ -171,6 +172,15 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ sensors }) => {
     let cancelled = false;
     const load = async () => {
       try {
+        if (DEMO_MODE) {
+          const res = await fetch(DEMO_BASE + 'history.json');
+          if (!res.ok || cancelled) return;
+          const data = await res.json();
+          setResolution(data.resolution || 'raw');
+          setStoredSpanSec(data.stored_span_seconds || 300);
+          setSeriesMap(data.series || {});
+          return;
+        }
         const q = selectedMetrics.map(encodeURIComponent).join(',');
         const res = await fetch(`/api/history/timeseries?metrics=${q}&range_sec=${rangeSec}&max_points=1200`);
         if (!res.ok || cancelled) return;
@@ -181,6 +191,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ sensors }) => {
       } catch {}
     };
     load();
+    if (DEMO_MODE) return () => { cancelled = true; };
     const timer = window.setInterval(load, 4000);
     return () => {
       cancelled = true;

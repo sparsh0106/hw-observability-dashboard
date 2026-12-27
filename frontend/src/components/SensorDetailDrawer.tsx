@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldAlert, Star, Terminal, X } from 'lucide-react';
+import { DEMO_BASE, DEMO_MODE } from '../hooks/useTelemetry';
 import { SensorDescriptor } from '../types';
 import { formatLocalDateTime } from '../utils/format';
 import {
@@ -34,6 +35,15 @@ export const SensorDetailDrawer: React.FC<SensorDetailDrawerProps> = ({
     let cancelled = false;
     const load = async () => {
       try {
+        if (DEMO_MODE) {
+          const res = await fetch(DEMO_BASE + 'history.json');
+          if (!res.ok || cancelled) return;
+          const data = await res.json();
+          setResolution(data.resolution || 'raw');
+          const pts = data.series?.[sensor.metric_id] || data.series?.[sensor.sensor_id] || [];
+          setHistPoints(pts.map((p: any) => ({ ts: p.ts, val: p.val })));
+          return;
+        }
         const res = await fetch(
           `/api/history/timeseries?metrics=${encodeURIComponent(sensor.sensor_id)}&range_sec=${rangeSec}`
         );
@@ -45,6 +55,7 @@ export const SensorDetailDrawer: React.FC<SensorDetailDrawerProps> = ({
       } catch {}
     };
     load();
+    if (DEMO_MODE) return () => { cancelled = true; };
     const timer = window.setInterval(load, 3000);
     return () => {
       cancelled = true;
