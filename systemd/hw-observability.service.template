@@ -1,0 +1,32 @@
+[Unit]
+Description=Dell G15 5520 Local Linux Hardware Observability Platform (Read-Only, 127.0.0.1:8000)
+Documentation=file://__PROJECT_DIR__/README.md
+After=network.target sound.target
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+[Service]
+Type=simple
+WorkingDirectory=__PROJECT_DIR__
+ExecStart=__PROJECT_DIR__/start.sh --systemd
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=10
+Restart=on-failure
+RestartSec=5
+
+# Deterministic environment for boot-time execution (includes /usr/sbin for ethtool/iw/modinfo/smartctl)
+Environment="PYTHONUNBUFFERED=1"
+Environment="PYTHONPATH=__PROJECT_DIR__"
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="HWOBS_PORT=8000"
+
+# Hardening consistent with strictly read-only, least-privilege local observability
+NoNewPrivileges=yes
+PrivateTmp=yes
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=hw-observability
+
+[Install]
+WantedBy=default.target

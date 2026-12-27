@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
 # Idempotent Native Ubuntu Installation Script — Dell G15 5520 Hardware Observability Platform
+# Usage: ./install.sh [--enable-autostart]
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
+
+ENABLE_AUTOSTART=0
+for arg in "$@"; do
+  case "$arg" in
+    --enable-autostart|--autostart) ENABLE_AUTOSTART=1 ;;
+  esac
+done
 
 echo "[1/4] Setting up isolated Python virtual environment (.venv)..."
 PYTHON_BIN="$(command -v python3)"
@@ -34,8 +42,14 @@ npm run build
 cd "$PROJECT_DIR"
 mkdir -p "$PROJECT_DIR/data"
 
-echo ""
-echo "Installation complete!"
-echo "Launch the observability platform locally with:"
-echo "  ./start.sh"
-echo "Dashboard URL: http://127.0.0.1:8000"
+if [ "$ENABLE_AUTOSTART" -eq 1 ]; then
+  echo ""
+  echo "[Autostart] Installing and enabling boot-time systemd --user service..."
+  "$PROJECT_DIR/scripts/autostart.sh" install
+else
+  echo ""
+  echo "Installation complete!"
+  echo "Launch manually:           ./start.sh"
+  echo "Enable launch on boot:     ./scripts/autostart.sh install"
+  echo "Dashboard URL:             http://127.0.0.1:8000"
+fi

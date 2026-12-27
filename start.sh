@@ -5,6 +5,20 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
+SYSTEMD_MODE=0
+if [ "${1:-}" = "--systemd" ]; then
+  SYSTEMD_MODE=1
+fi
+
+# Prevent port conflict if already managed and running under systemd --user
+if [ "$SYSTEMD_MODE" -eq 0 ] && command -v systemctl >/dev/null 2>&1; then
+  if systemctl --user is-active --quiet hw-observability.service 2>/dev/null; then
+    echo "hw-observability.service is already running under systemd --user at http://127.0.0.1:${HWOBS_PORT:-8000}"
+    echo "Use './scripts/autostart.sh status' to inspect or './scripts/autostart.sh restart' to restart."
+    exit 0
+  fi
+fi
+
 if [ ! -x "$PROJECT_DIR/.venv/bin/uvicorn" ]; then
   echo "Virtual environment not initialized. Running ./install.sh first..."
   "$PROJECT_DIR/install.sh"
@@ -24,19 +38,14 @@ export PYTHONPATH="$PROJECT_DIR"
 HOST="127.0.0.1"
 PORT="${HWOBS_PORT:-8000}"
 
-cleanup() {
-  rm -f "$PID_FILE"
-}
-trap cleanup EXIT INT TERM
+# Write actual shell PID which becomes uvicorn via exec
+echo "$$" > "$PID_FILE"
 
 echo "======================================================================"
 echo " Dell G15 5520 — Linux Hardware Observability Platform"
 echo " Binding strictly to local loopback: http://${HOST}:${PORT}"
 echo " Hardware Mode: READ-ONLY (Zero hardware/PWM/EC/firmware writes)"
-echo " Press Ctrl+C or run ./stop.sh for graceful SQLite WAL & NVML shutdown"
 echo "======================================================================"
-
-"$PROJECT_DIR/.venv/bin/python" -c "import os; open('$PID_FILE','w').write(str(os.getpid()))" >/dev/null 2>&1 || true
 
 exec "$PROJECT_DIR/.venv/bin/uvicorn" backend.main:app \
   --host "$HOST" \

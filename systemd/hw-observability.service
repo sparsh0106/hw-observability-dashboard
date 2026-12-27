@@ -1,22 +1,30 @@
-# Optional systemd --user unit file (DO NOT enable without explicit user authorization)
-# To install manually if desired:
-#   mkdir -p ~/.config/systemd/user
-#   cp systemd/hw-observability.service ~/.config/systemd/user/
-#   systemctl --user daemon-reload
-#   systemctl --user start hw-observability.service
-
 [Unit]
-Description=Dell G15 5520 Local Linux Hardware Observability Dashboard (Read-Only, 127.0.0.1:8000)
-After=network.target
+Description=Dell G15 5520 Local Linux Hardware Observability Platform (Read-Only, 127.0.0.1:8000)
+Documentation=file:///home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard/README.md
+After=network.target sound.target
+StartLimitIntervalSec=120
+StartLimitBurst=10
 
 [Service]
 Type=simple
 WorkingDirectory=/home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard
-ExecStart=/home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard/start.sh
-ExecStop=/home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard/stop.sh
+ExecStart=/home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard/start.sh --systemd
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=10
 Restart=on-failure
 RestartSec=5
-Environment=PYTHONUNBUFFERED=1
+
+Environment="PYTHONUNBUFFERED=1"
+Environment="PYTHONPATH=/home/sparsh/.gemini/antigravity/scratch/hw-observability-dashboard"
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="HWOBS_PORT=8000"
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=hw-observability
 
 [Install]
 WantedBy=default.target

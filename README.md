@@ -104,9 +104,26 @@ Edit `config.yaml` or override environment variables:
 - `HWOBS_CONFIG=/path/to/config.yaml`
 - `HWOBS_DB_PATH=/alternative/path/telemetry.sqlite3` (useful if you want SQLite writes on a RAM disk `/dev/shm/telemetry.sqlite3` or secondary partition).
 
-## Optional Systemd User Service
+## Automatic Launch on Boot (`systemd --user` + Linger)
 
-A user-level unit template is provided at `systemd/hw-observability.service` (disabled by default; enable only if desired — see comments inside the unit file).
+Because `loginctl linger` is enabled for your user account, the dashboard runs automatically at computer boot (before login) strictly as an unprivileged user bound to `127.0.0.1:8000` with `NoNewPrivileges=yes`, automatic crash recovery, and clean `SIGTERM` SQLite WAL checkpointing on shutdown/reboot:
+
+```bash
+# Install, enable on boot, and start immediately (also adds Ubuntu app launcher icon)
+./scripts/autostart.sh install
+
+# Check boot-linger state, systemd status, and live health
+./scripts/autostart.sh status
+
+# Inspect live service logs
+./scripts/autostart.sh logs
+
+# Restart or remove autostart
+./scripts/autostart.sh restart
+./scripts/autostart.sh uninstall
+```
+
+You can also bootstrap and enable boot-launch in a single step via `./install.sh --enable-autostart`. The portable unit template lives at `systemd/hw-observability.service.template`.
 
 ## Running Automated Verification Suite
 
